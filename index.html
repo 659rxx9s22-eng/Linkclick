@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | لوحة الأرباح المتكاملة</title>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --main-grad: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            --dark-card: #1e293b;
+            --soft-bg: #f3f4f6;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--soft-bg);
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            direction: rtl;
+        }
+
+        .container {
+            width: 95%;
+            max-width: 450px;
+            background: white;
+            padding: 35px 25px;
+            border-radius: 30px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        h2 { color: #1f2937; font-weight: 800; margin-bottom: 25px; }
+
+        .input-group { margin-bottom: 15px; text-align: right; }
+        label { display: block; margin-bottom: 5px; font-size: 14px; color: #4b5563; font-weight: 600; }
+        
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 15px;
+            background: #f9fafb;
+            box-sizing: border-box;
+        }
+
+        .btn {
+            background: var(--main-grad);
+            color: white;
+            border: none;
+            padding: 15px;
+            width: 100%;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+
+        .btn:disabled { background: #d1d5db; cursor: not-allowed; }
+
+        #dashboard, #signupPage { display: none; }
+
+        .card-main {
+            background: var(--dark-card);
+            color: white;
+            padding: 25px;
+            border-radius: 20px;
+            margin-bottom: 20px;
+        }
+
+        /* توزيع الإحصائيات */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background: #fff;
+            border: 2px solid #f3f4f6;
+            padding: 15px;
+            border-radius: 18px;
+            transition: 0.3s;
+        }
+
+        .stat-box:hover { border-color: #6366f1; }
+
+        .stat-box small { color: #6b7280; font-size: 12px; display: block; margin-bottom: 5px; }
+        .stat-box h3 { margin: 0; color: #111827; font-size: 18px; font-weight: 800; }
+
+        .link-display {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 11px;
+            color: #38bdf8;
+            margin-top: 15px;
+            cursor: pointer;
+            display: block;
+            border: 1px dashed #38bdf8;
+        }
+
+        .withdraw-area {
+            background: #f9fafb;
+            padding: 20px;
+            border-radius: 20px;
+            text-align: right;
+            border: 1px solid #eee;
+        }
+
+        .error-text { color: #ef4444; font-size: 11px; margin-top: 5px; display: none; }
+    </style>
+</head>
+<body>
+
+<!-- تسجيل الدخول -->
+<div id="loginPage" class="container">
+    <h2>تسجيل الدخول</h2>
+    <div class="input-group">
+        <label>الإيميل</label>
+        <input type="email" id="loginEmail" placeholder="mail@example.com">
+    </div>
+    <div class="input-group">
+        <label>كلمة السر</label>
+        <input type="password" id="loginPass" placeholder="••••••••">
+    </div>
+    <button class="btn" onclick="login()">دخول</button>
+    <p style="margin-top:20px; font-size:14px;">ليس لديك حساب؟ <span onclick="togglePages('signupPage')" style="color:#6366f1; cursor:pointer; font-weight:bold;">سجل الآن</span></p>
+</div>
+
+<!-- إنشاء حساب -->
+<div id="signupPage" class="container">
+    <h2>حساب جديد</h2>
+    <div class="input-group">
+        <label>الإيميل</label>
+        <input type="email" id="regEmail" placeholder="mail@example.com">
+    </div>
+    <div class="input-group">
+        <label>كلمة السر</label>
+        <input type="password" id="regPass" placeholder="اختر كلمة سر">
+    </div>
+    <button class="btn" onclick="register()">إنشاء الحساب</button>
+    <p style="margin-top:20px; font-size:14px;">تملك حساب؟ <span onclick="togglePages('loginPage')" style="color:#6366f1; cursor:pointer; font-weight:bold;">دخول</span></p>
+</div>
+
+<!-- لوحة التحكم -->
+<div id="dashboard" class="container">
+    <div class="card-main">
+        <h4 id="welcomeMsg" style="margin:0;">أهلاً بك</h4>
+        <div class="link-display" onclick="copyLink()">
+            <code id="userLink"></code>
+        </div>
+        <small style="display:block; margin-top:8px; opacity:0.8;">اضغط على الرابط أعلاه للنسخ</small>
+    </div>
+
+    <!-- الإحصائيات الأربعة -->
+    <div class="stats-grid">
+        <div class="stat-box">
+            <small>أرباح اليوم</small>
+            <h3 id="earnToday">$0</h3>
+        </div>
+        <div class="stat-box">
+            <small>إجمالي الأرباح</small>
+            <h3 id="earnTotal">$0</h3>
+        </div>
+        <div class="stat-box">
+            <small>عدد النقرات</small>
+            <h3 id="clickCount">0</h3>
+        </div>
+        <div class="stat-box">
+            <small>الرصيد المتاح</small>
+            <h3 id="balance">$0</h3>
+        </div>
+    </div>
+
+    <div class="withdraw-area">
+        <h4 style="margin:0 0 15px 0;">طلب سحب جديد</h4>
+        
+        <label>المبلغ ($)</label>
+        <input type="number" id="drawAmount" placeholder="أقل مبلغ 20" oninput="checkAmount()">
+        <p id="drawError" class="error-text">المبلغ أقل من 20$ أو يتجاوز رصيدك!</p>
+
+        <label style="margin-top:10px;">وسيلة الدفع</label>
+        <select id="payMethod">
+            <option value="Zain Cash">زين كاش</option>
+            <option value="Asia Cell">آسيا حوالة</option>
+            <option value="USDT (TRC20)">USDT (TRC20)</option>
+            <option value="PayPal">PayPal</option>
+        </select>
+
+        <label style="margin-top:10px;">رقم المحفظة / الحساب</label>
+        <input type="text" id="payInfo" placeholder="بيانات المستلم">
+
+        <button id="drawBtn" class="btn" onclick="submitWithdraw()" disabled>إرسال طلب السحب</button>
+    </div>
+
+    <button onclick="location.reload()" style="background:none; border:none; color:#9ca3af; margin-top:20px; cursor:pointer;">خروج</button>
+</div>
+
+<script>
+    // إعدادات Firebase
+    const firebaseConfig = {
+        apiKey: "AIzaSyBf5F5vhbpu8fjp4rS9M-Uj-gUPR88qbds",
+        authDomain: "my-site-6f7ff.firebaseapp.com",
+        databaseURL: "https://my-site-6f7ff-default-rtdb.firebaseio.com",
+        projectId: "my-site-6f7ff",
+        storageBucket: "my-site-6f7ff.firebasestorage.app",
+        messagingSenderId: "171038692625",
+        appId: "1:171038692625:web:4f5d02855d65aef7a768b0"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let uID = "";
+    let availBal = 0;
+
+    function togglePages(id) {
+        document.getElementById('loginPage').style.display = 'none';
+        document.getElementById('signupPage').style.display = 'none';
+        document.getElementById(id).style.display = 'block';
+    }
+
+    function register() {
+        const email = document.getElementById('regEmail').value.trim();
+        const pass = document.getElementById('regPass').value;
+        if(!email || !pass) return alert("يرجى إدخال البيانات");
+        const id = btoa(email).replace(/[^a-zA-Z0-9]/g, "");
+        db.ref('users/' + id).set({
+            email, pass, earnings_today: 0, total_earnings: 0, balance: 0, clicks: 0
+        }).then(() => { alert("تم التسجيل!"); togglePages('loginPage'); });
+    }
+
+    function login() {
+        const email = document.getElementById('loginEmail').value.trim();
+        const pass = document.getElementById('loginPass').value;
+        const id = btoa(email).replace(/[^a-zA-Z0-9]/g, "");
+        db.ref('users/' + id).once('value', snap => {
+            const d = snap.val();
+            if(d && d.pass === pass) { uID = id; showDash(d, email); }
+            else alert("بيانات خاطئة!");
+        });
+    }
+
+    function showDash(data, email) {
+        document.getElementById('loginPage').style.display = 'none';
+        document.getElementById('dashboard').style.display = 'block';
+        document.getElementById('welcomeMsg').innerText = "أهلاً، " + email.split('@')[0];
+        document.getElementById('userLink').innerText = "https://cp.partyclub.site/a/uohgdadz?id=" + uID;
+
+        db.ref('users/' + uID).on('value', snap => {
+            const v = snap.val();
+            if(v) {
+                availBal = v.balance || 0;
+                document.getElementById('earnToday').innerText = "$" + (v.earnings_today || 0);
+                document.getElementById('earnTotal').innerText = "$" + (v.total_earnings || 0);
+                document.getElementById('clickCount').innerText = v.clicks || 0;
+                document.getElementById('balance').innerText = "$" + availBal;
+                checkAmount();
+            }
+        });
+    }
+
+    function checkAmount() {
+        const amt = parseFloat(document.getElementById('drawAmount').value);
+        const btn = document.getElementById('drawBtn');
+        const err = document.getElementById('drawError');
+        if(amt >= 20 && amt <= availBal) { btn.disabled = false; err.style.display='none'; }
+        else { btn.disabled = true; if(amt > 0) err.style.display='block'; }
+    }
+
+    function copyLink() {
+        navigator.clipboard.writeText(document.getElementById('userLink').innerText).then(() => alert("تم النسخ!"));
+    }
+
+    function submitWithdraw() {
+        const amt = document.getElementById('drawAmount').value;
+        const method = document.getElementById('payMethod').value;
+        const info = document.getElementById('payInfo').value;
+        if(!info) return alert("يرجى إدخال بيانات الاستلام");
+
+        const req = { uID, amt: amt + "$", method, info, date: new Date().toLocaleString() };
+        db.ref('withdrawal_requests').push(req).then(() => {
+            alert("تم إرسال الطلب بنجاح!");
+            
+            // بوت تليجرام
+            const token = "7759868735:AAH6K8vT2j7y_L_0Y7qR6Z-3Xm9p4nL2w";
+            const chat = "7449982310";
+            const msg = `💰 طلب سحب جديد\n👤 المستخدم: ${uID}\n💵 المبلغ: ${amt}$\n💳 الطريقة: ${method}\n📱 الحساب: ${info}`;
+            
+            fetch(`https://api.telegram.org/bot${token}/sendMessage?chat_id=${chat}&text=${encodeURIComponent(msg)}`);
+        });
+    }
+</script>
+</body>
+</html>
